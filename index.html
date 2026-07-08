@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ESCAPA DEL TECLADO</title>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Inter:wght@400;500;600&display=swap');
+
+    :root {
+      --neon-purple: #8f3fff;
+      --neon-cyan: #00ffff;
+      --neon-green: #00ff88;
+      --bg1: #1a0033;
+      --bg2: #0a001f;
+      --bg3: #000000;
+    }
+
+    * { margin:0; padding:0; box-sizing:border-box; }
+
+    html, body { height: auto; min-height: 100%; }
+
+    body {
+      background: radial-gradient(circle at 50% 30%, var(--bg1) 0%, var(--bg2) 60%, var(--bg3) 100%);
+      color: white;
+      font-family: 'Inter', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow-x: hidden;
+      overflow-y: auto;
+      position: relative;
+      padding: 16px 10px;
+      transition: background 0.5s ease;
+    }
+
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      opacity: 0.6;
+    }
+
+    #bg-image-layer {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      transition: opacity 0.4s ease;
+    }
+
+    .panel {
+      width: 100%;
+      max-width: 560px;
+      background: rgba(20, 0, 40, 0.55);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 3px solid var(--neon-purple);
+      border-radius: 28px;
+      padding: clamp(24px, 5vw, 40px) clamp(18px, 4vw, 32px);
+      box-shadow: 0 0 60px rgba(143, 63, 255, 0.45),
+                  inset 0 0 40px rgba(0, 255, 255, 0.08);
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.5s ease, box-shadow 0.5s ease, background 0.5s ease;
+    }
+
+    .titulo {
+      text-align: center;
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(20px, 5.5vw, 34px);
+      font-weight: 900;
+      letter-spacing: 3px;
+      background: linear-gradient(90deg, var(--neon-purple), var(--neon-cyan), #ff00ff, var(--neon-purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-size: 300%;
+      margin-bottom: 20px;
+      animation: titleGlow 3s ease-in-out infinite alternate;
+    }
+
+    @keyframes titleGlow {
+      from { filter: drop-shadow(0 0 20px var(--neon-purple)); }
+      to { filter: drop-shadow(0 0 50px var(--neon-cyan)); }
+    }
+
+    .label {
+      text-align: center;
+      font-size: clamp(11px, 2.6vw, 15px);
+      margin-bottom: 10px;
+      color: #c0a0ff;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      font-weight: 500;
+    }
+
+    .error {
+      text-align: center;
+      color: #ff3366;
+      font-size: 16px;
+      margin: 12px 0;
+      display: none;
+      font-weight: bold;
+      animation: shake 0.4s ease-in-out;
+    }
+
+    @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
+
+    .input {
+      width: 100%;
+      height: clamp(44px, 8vw, 56px);
+      background: rgba(15, 0, 34, 0.75);
+      border: 2px solid var(--neon-purple);
+      border-radius: 50px;
+      color: white;
+      font-size: clamp(14px, 3vw, 18px);
+      padding: 0 20px;
+      text-align: center;
+      margin-bottom: 18px;
+      transition: all 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+      font-family: 'Orbitron', sans-serif;
+    }
+
+    .input:focus {
+      outline: none;
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 40px var(--neon-cyan);
+      transform: scale(1.02);
+    }
+
+    .seleccion {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      margin: 16px 0;
+      flex-wrap: wrap;
+    }
+
+    .opcion {
+      width: clamp(74px, 18vw, 110px);
+      height: clamp(74px, 18vw, 110px);
+      border: 3px solid #444;
+      border-radius: 18px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+      background: #000;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .opcion:hover, .opcion.seleccionada {
+      border-color: var(--neon-green);
+      transform: scale(1.08) rotate(2deg);
+      box-shadow: 0 0 50px var(--neon-green);
+    }
+
+    .opcion.seleccionada::after {
+      content: "✓";
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--neon-green);
+      color: #000;
+      font-size: 14px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 10px var(--neon-green);
+    }
+
+    .opcion img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      padding: 10px;
+      pointer-events: none;
+    }
+
+    .area {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(14px, 5vw, 40px);
+      margin: 22px 0;
+      flex-wrap: wrap;
+    }
+
+    .flecha {
+      font-size: clamp(32px, 8vw, 64px);
+      color: var(--neon-green);
+      animation: pulseArrow 1.8s infinite ease-in-out;
+      filter: drop-shadow(0 0 20px var(--neon-green));
+    }
+
+    @keyframes pulseArrow {
+      0%, 100% { transform: scale(1) translateX(0); }
+      50% { transform: scale(1.15) translateX(15px); }
+    }
+
+    .avatar-container {
+      width: clamp(96px, 30vw, 160px);
+      height: clamp(96px, 30vw, 160px);
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .avatar {
+      width: 100%;
+      height: 100%;
+      border: 6px solid var(--neon-cyan);
+      border-radius: 50%;
+      overflow: hidden;
+      box-shadow: 0 0 50px var(--neon-cyan),
+                  inset 0 0 30px rgba(0, 255, 255, 0.4);
+      background: #000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+    }
+
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+
+    .avatar img.loaded { opacity: 1; }
+
+    .loader {
+      width: 30%;
+      height: 30%;
+      border: 9px solid #222;
+      border-top: 9px solid var(--neon-cyan);
+      border-right: 9px solid var(--neon-purple);
+      border-radius: 50%;
+      animation: girar 0.9s linear infinite;
+      display: none;
+      position: absolute;
+      z-index: 3;
+    }
+
+    @keyframes girar { to { transform: rotate(360deg); } }
+
+    .btn {
+      width: 100%;
+      height: clamp(52px, 11vw, 80px);
+      border: none;
+      border-radius: 24px;
+      background: linear-gradient(45deg, var(--neon-green), #00cc66);
+      color: #000;
+      font-size: clamp(15px, 4vw, 26px);
+      font-weight: 700;
+      font-family: 'Orbitron', sans-serif;
+      cursor: pointer;
+      box-shadow: 0 0 40px var(--neon-green);
+      margin-top: 10px;
+      transition: all 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+      position: relative;
+      overflow: hidden;
+      padding: 0 10px;
+    }
+
+    .btn::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 40%;
+      height: 200%;
+      background: linear-gradient(120deg, transparent, rgba(255,255,255,0.6), transparent);
+      transform: skewX(-25deg);
+      animation: shine 4s infinite;
+    }
+
+    @keyframes shine {
+      0% { transform: translateX(-150%) skewX(-25deg); }
+      20% { transform: translateX(300%) skewX(-25deg); }
+      100% { transform: translateX(300%) skewX(-25deg); }
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translateY(-6px) scale(1.02);
+      box-shadow: 0 0 80px var(--neon-green);
+    }
+
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Modal de envío */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 0, 30, 0.97);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 3000;
+      backdrop-filter: blur(12px);
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 440px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: linear-gradient(145deg, #1a0033, #2a0048);
+      border: 4px solid var(--neon-purple);
+      border-radius: 24px;
+      padding: clamp(22px, 6vw, 40px) clamp(16px, 5vw, 32px);
+      text-align: center;
+      box-shadow: 0 0 80px rgba(143, 63, 255, 0.65);
+    }
+
+    #estado { font-family: 'Orbitron', sans-serif; font-size: clamp(18px, 5vw, 26px); margin-bottom: 12px; }
+    #texto { font-size: clamp(13px, 3vw, 16px); color: #c0a0ff; }
+
+    .progress { height: 30px; background: #111; border-radius: 50px; overflow: hidden; margin: 20px 0; }
+    .bar {
+      height: 100%; width: 0;
+      background: linear-gradient(90deg, var(--neon-green), var(--neon-cyan), #ff00ff);
+      transition: width 0.12s linear;
+      box-shadow: 0 0 30px var(--neon-cyan);
+    }
+
+    .ok {
+      margin: 26px auto 0;
+      padding: 16px 40px;
+      width: 100%;
+      max-width: 340px;
+      font-size: clamp(16px, 3.5vw, 26px);
+      background: linear-gradient(45deg, #00ff88, #00cc66);
+      color: #000;
+      border: none;
+      border-radius: 20px;
+      cursor: pointer;
+      display: none;
+      box-shadow: 0 0 40px var(--neon-green);
+      font-weight: 700;
+    }
+
+    /* ===== BOTÓN DE CONFIGURACIÓN ===== */
+    .config-btn {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 3px solid var(--neon-cyan);
+      background: rgba(15, 0, 34, 0.9);
+      color: white;
+      font-size: 26px;
+      cursor: pointer;
+      z-index: 2100;
+      box-shadow: 0 0 25px var(--neon-cyan);
+      transition: transform 0.4s ease, box-shadow 0.4s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .config-btn:hover { transform: rotate(90deg) scale(1.1); box-shadow: 0 0 45px var(--neon-cyan); }
+
+    .config-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 2000;
+      display: none;
+    }
+
+    .config-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      height: 100%;
+      width: min(400px, 92vw);
+      background: linear-gradient(160deg, #1a0033, #0a001f);
+      border-left: 4px solid var(--neon-purple);
+      box-shadow: -10px 0 60px rgba(143,63,255,0.5);
+      z-index: 2200;
+      transform: translateX(100%);
+      transition: transform 0.45s cubic-bezier(0.23, 1, 0.32, 1);
+      overflow-y: auto;
+      padding: 28px 22px 60px;
+    }
+    .config-panel.open { transform: translateX(0); }
+
+    .config-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 26px;
+    }
+    .config-header h2 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 22px;
+      color: var(--neon-cyan);
+      letter-spacing: 2px;
+    }
+    .config-close {
+      background: none;
+      border: 2px solid var(--neon-purple);
+      color: white;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      font-size: 20px;
+      cursor: pointer;
+    }
+
+    .config-section {
+      margin-bottom: 34px;
+      padding-bottom: 26px;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    .config-section:last-child { border-bottom: none; }
+    .config-section h3 {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: #c0a0ff;
+      margin-bottom: 14px;
+    }
+
+    .casilla-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 14px;
+      padding: 8px;
+      margin-bottom: 10px;
+    }
+    .casilla-row img {
+      width: 48px;
+      height: 48px;
+      object-fit: contain;
+      background: #000;
+      border-radius: 8px;
+      border: 2px solid var(--neon-purple);
+      flex-shrink: 0;
+    }
+    .casilla-row .casilla-actions {
+      margin-left: auto;
+      display: flex;
+      gap: 6px;
+    }
+    .mini-btn {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 15px;
+      cursor: pointer;
+      background: rgba(0,255,255,0.15);
+      color: var(--neon-cyan);
+      border: 1px solid var(--neon-cyan);
+    }
+    .mini-btn.danger {
+      background: rgba(255,51,102,0.15);
+      color: #ff3366;
+      border: 1px solid #ff3366;
+    }
+    .mini-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    .add-btn {
+      width: 100%;
+      padding: 14px;
+      border-radius: 14px;
+      border: 2px dashed var(--neon-green);
+      background: rgba(0,255,136,0.08);
+      color: var(--neon-green);
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 6px;
+      font-size: 15px;
+    }
+
+    .swatches {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .swatch {
+      border-radius: 14px;
+      height: 60px;
+      cursor: pointer;
+      border: 2px solid transparent;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.25s ease, border-color 0.25s ease;
+    }
+    .swatch:hover { transform: scale(1.05); }
+    .swatch.active { border-color: white; box-shadow: 0 0 18px rgba(255,255,255,0.6); }
+    .swatch span {
+      position: absolute;
+      bottom: 4px;
+      left: 6px;
+      font-size: 10px;
+      color: #fff;
+      text-shadow: 0 0 4px #000;
+      text-transform: uppercase;
+    }
+
+    .bg-actions { display: flex; flex-direction: column; gap: 10px; }
+    .file-label {
+      display: block;
+      text-align: center;
+      padding: 14px;
+      border-radius: 14px;
+      border: 2px solid var(--neon-cyan);
+      color: var(--neon-cyan);
+      background: rgba(0,255,255,0.08);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .file-label input { display: none; }
+    .remove-bg-btn {
+      padding: 12px;
+      border-radius: 14px;
+      border: 2px solid #ff3366;
+      background: rgba(255,51,102,0.08);
+      color: #ff3366;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    @media (max-width: 480px) {
+      .panel { padding: 22px 16px; border-radius: 22px; }
+      .seleccion { gap: 10px; }
+      .area { gap: 12px; }
+      .config-btn { top: 12px; right: 12px; width: 46px; height: 46px; font-size: 20px; }
+    }
+
+    @media (min-width: 481px) and (max-width: 900px) {
+      .panel { max-width: 500px; }
+    }
+
+    @media (min-width: 1200px) {
+      .panel { max-width: 600px; }
+    }
+
+    @media (max-height: 700px) {
+      body { align-items: flex-start; padding-top: 10px; }
+      .panel { padding-top: 18px; padding-bottom: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="bg-image-layer"></div>
+  <canvas id="bg-canvas"></canvas>
+
+  <button id="configBtn" class="config-btn" title="Configuración">⚙️</button>
+  <div id="configOverlay" class="config-overlay"></div>
+
+  <aside id="configPanel" class="config-panel">
+    <div class="config-header">
+      <h2>⚙️ CONFIGURACIÓN</h2>
+      <button id="configClose" class="config-close">×</button>
+    </div>
+
+    <div class="config-section">
+      <h3>Casillas de selección</h3>
+      <div id="casillasList"></div>
+      <button id="addCasilla" class="add-btn">+ Añadir casilla</button>
+      <input type="file" id="casillaFileInput" accept="image/*" style="display:none">
+    </div>
+
+    <div class="config-section">
+      <h3>Color neón del fondo</h3>
+      <div class="swatches" id="swatches"></div>
+    </div>
+
+    <div class="config-section">
+      <h3>Foto de fondo</h3>
+      <div class="bg-actions">
+        <label class="file-label">
+          📷 Subir foto de fondo
+          <input type="file" id="bgFileInput" accept="image/*">
+        </label>
+        <button id="removeBg" class="remove-bg-btn">🗑️ Quitar foto de fondo</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="panel">
+    <div class="titulo">RECOMPENSAS
+      ROBLOX
+    </div>
+    <div class="label">INGRESA EL NOMBRE DE USUARIO</div>
+    <div id="error" class="error">⚠️ Escribe un usuario primero</div>
+
+    <input id="nombre" class="input" placeholder="Usuario..." type="text" autocomplete="off">
+
+    <div class="label">ELIGE TU RECOMPENSA</div>
+    <div class="seleccion" id="seleccion"></div>
+
+    <div class="area">
+      <div class="flecha">→</div>
+      <div class="avatar-container">
+        <div class="avatar">
+          <div id="loader" class="loader"></div>
+          <img id="avatar" src="" alt="Avatar">
+        </div>
+      </div>
+    </div>
+
+    <button id="enviar" class="btn" disabled>🎁 ENVIAR REGALO</button>
+  </div>
+
+  <!-- Modal de envío -->
+  <div class="modal" id="modal">
+    <div class="card">
+      <h1 id="estado">🎁 ENVIANDO RECOMPENSA</h1>
+      <div class="progress"><div class="bar" id="bar"></div></div>
+      <p id="texto">Estableciendo conexion</p>
+      <button id="ok" class="ok">CONTINUAR</button>
+    </div>
+  </div>
+
+  <script>
+    /* ============ FONDO ANIMADO DE PARTÍCULAS ============ */
+    const canvas = document.getElementById('bg-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    let particles = [];
+    class Particle {
+      constructor() {
+        this.x = Math.random() * canvas.width;
+        this.y = Math.random() * canvas.height;
+        this.size = Math.random() * 3 + 1;
+        this.speedX = Math.random() * 0.8 - 0.4;
+        this.speedY = Math.random() * 0.8 - 0.4;
+        this.opacity = Math.random() * 0.6 + 0.3;
+      }
+      update() { this.x += this.speedX; this.y += this.speedY; }
+      draw() {
+        ctx.fillStyle = `rgba(0, 255, 255, ${this.opacity})`;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function initParticles() {
+      particles = [];
+      for (let i = 0; i < 120; i++) particles.push(new Particle());
+    }
+
+    function animateBackground() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = 'rgba(143, 63, 255, 0.12)';
+      const gridSize = 60;
+      for (let x = 0; x < canvas.width; x += gridSize) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+      for (let y = 0; y < canvas.height; y += gridSize) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+      }
+      particles.forEach(p => { p.update(); p.draw(); });
+      requestAnimationFrame(animateBackground);
+    }
+
+    initParticles();
+    animateBackground();
+
+    /* ============ AVATARES ALEATORIOS AL ESCRIBIR ============ */
+    const avataresRandom = [
+      "https://i.postimg.cc/CLywKp9D/no-Filter-(3).webp",
+      "https://i.postimg.cc/Gh0bpn6y/no-Filter-(4).webp",
+      "https://i.postimg.cc/tC09gG8V/no-Filter-(5).webp",
+      "https://i.postimg.cc/HsGTL1FJ/no-Filter-(6).webp",
+      "https://i.postimg.cc/NfhQ0vZ5/no-Filter-(7).webp"
+    ];
+
+    const input = document.getElementById("nombre");
+    const avatarImg = document.getElementById("avatar");
+    const loader = document.getElementById("loader");
+    const enviar = document.getElementById("enviar");
+    const error = document.getElementById("error");
+    const modal = document.getElementById("modal");
+
+    let timeout;
+
+    input.addEventListener("input", () => {
+      error.style.display = "none";
+      avatarImg.classList.remove('loaded');
+      loader.style.display = "none";
+      enviar.disabled = true;
+
+      clearTimeout(timeout);
+      if (!input.value.trim()) return;
+
+      loader.style.display = "block";
+
+      timeout = setTimeout(() => {
+        if (!input.value.trim()) return;
+        loader.style.display = "none";
+        const randomAvatar = avataresRandom[Math.floor(Math.random() * avataresRandom.length)];
+        avatarImg.src = randomAvatar;
+        avatarImg.onload = () => avatarImg.classList.add('loaded');
+        enviar.disabled = false;
+      }, 920);
+    });
+
+    enviar.onclick = () => {
+      if (!input.value.trim()) {
+        error.style.display = "block";
+        return;
+      }
+      modal.style.display = "flex";
+      let progreso = 0;
+      const bar = document.getElementById("bar");
+      const texto = document.getElementById("texto");
+      const estado = document.getElementById("estado");
+
+      const intervalo = setInterval(() => {
+        progreso += Math.random() * 4.5 + 2.5;
+        bar.style.width = Math.min(progreso, 100) + "%";
+
+        if (progreso < 30) texto.textContent = "Estableciendo conexión...";
+        else if (progreso < 55) texto.textContent = "Verificando huella digital...";
+        else if (progreso < 78) texto.textContent = "Cargando regalo...";
+        else if (progreso < 95) texto.textContent = "Encriptando...";
+        else texto.textContent = "¡DISFRUTA TU RECOMPENSA!";
+
+        if (progreso >= 100) {
+          clearInterval(intervalo);
+          bar.style.width = "100%";
+          estado.innerHTML = "RECOMPENSA ENVIADA!";
+          estado.style.color = "#00ff88";
+
+          confetti({ particleCount: 180, spread: 90, origin: { y: 0.6 } });
+          setTimeout(() => confetti({ particleCount: 120, angle: 60, spread: 70, origin: { x: 0.1 } }), 280);
+
+          document.getElementById("ok").style.display = "block";
+        }
+      }, 48);
+    };
+
+    document.getElementById("ok").onclick = () => {
+      modal.style.display = "none";
+      document.getElementById("ok").style.display = "none";
+      document.getElementById("bar").style.width = "0%";
+      input.value = "";
+      avatarImg.classList.remove('loaded');
+      avatarImg.src = "";
+      loader.style.display = "none";
+      enviar.disabled = true;
+    };
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !enviar.disabled) enviar.click();
+    });
+
+    /* ============ CASILLAS DE SELECCIÓN (dinámicas) ============ */
+    function placeholderImg() {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+        <rect width="200" height="200" fill="#1a1a2e"/>
+        <text x="50%" y="52%" font-size="90" fill="#8f3fff" text-anchor="middle" dy=".3em" font-family="sans-serif">?</text>
+      </svg>`;
+      return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+    }
+
+    let casillas = [
+      { id: 1, src: "https://i.postimg.cc/B6q1k1BQ/f-ZPzy-removebg-preview.png" },
+      { id: 2, src: "https://i.postimg.cc/4dJhqhQT/J552W-removebg-preview.png" }
+    ];
+    let nextCasillaId = 3;
+    let selectedCasillaIds = new Set();
+
+    const seleccionEl = document.getElementById("seleccion");
+    const casillasListEl = document.getElementById("casillasList");
+    const casillaFileInput = document.getElementById("casillaFileInput");
+    let editingCasillaId = null;
+
+    function renderSeleccion() {
+      seleccionEl.innerHTML = "";
+      casillas.forEach(c => {
+        const div = document.createElement("div");
+        div.className = "opcion" + (selectedCasillaIds.has(c.id) ? " seleccionada" : "");
+        div.dataset.id = c.id;
+        div.innerHTML = `<img src="${c.src}" alt="Estilo">`;
+        div.addEventListener("click", () => {
+          if (selectedCasillaIds.has(c.id)) {
+            selectedCasillaIds.delete(c.id);
+          } else {
+            selectedCasillaIds.add(c.id);
+          }
+          renderSeleccion();
+        });
+        seleccionEl.appendChild(div);
+      });
+    }
+
+    function renderCasillasConfig() {
+      casillasListEl.innerHTML = "";
+      casillas.forEach(c => {
+        const row = document.createElement("div");
+        row.className = "casilla-row";
+        row.innerHTML = `
+          <img src="${c.src}" alt="Casilla">
+          <div class="casilla-actions">
+            <button class="mini-btn" data-action="foto" data-id="${c.id}">📷</button>
+            <button class="mini-btn danger" data-action="eliminar" data-id="${c.id}" ${casillas.length <= 1 ? "disabled" : ""}>🗑️</button>
+          </div>
+        `;
+        casillasListEl.appendChild(row);
+      });
+
+      casillasListEl.querySelectorAll('[data-action="foto"]').forEach(btn => {
+        btn.addEventListener("click", () => {
+          editingCasillaId = Number(btn.dataset.id);
+          casillaFileInput.click();
+        });
+      });
+
+      casillasListEl.querySelectorAll('[data-action="eliminar"]').forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = Number(btn.dataset.id);
+          if (casillas.length <= 1) return;
+          casillas = casillas.filter(c => c.id !== id);
+          selectedCasillaIds.delete(id);
+          renderSeleccion();
+          renderCasillasConfig();
+        });
+      });
+    }
+
+    casillaFileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file || editingCasillaId === null) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const casilla = casillas.find(c => c.id === editingCasillaId);
+        if (casilla) {
+          casilla.src = ev.target.result;
+          renderSeleccion();
+          renderCasillasConfig();
+        }
+        editingCasillaId = null;
+        casillaFileInput.value = "";
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById("addCasilla").addEventListener("click", () => {
+      casillas.push({ id: nextCasillaId++, src: placeholderImg() });
+      renderSeleccion();
+      renderCasillasConfig();
+    });
+
+    renderSeleccion();
+    renderCasillasConfig();
+
+    /* ============ PANEL DE CONFIGURACIÓN (abrir/cerrar) ============ */
+    const configBtn = document.getElementById("configBtn");
+    const configPanel = document.getElementById("configPanel");
+    const configOverlay = document.getElementById("configOverlay");
+    const configClose = document.getElementById("configClose");
+
+    function openConfig() {
+      configPanel.classList.add("open");
+      configOverlay.style.display = "block";
+    }
+    function closeConfig() {
+      configPanel.classList.remove("open");
+      configOverlay.style.display = "none";
+    }
+    configBtn.addEventListener("click", openConfig);
+    configClose.addEventListener("click", closeConfig);
+    configOverlay.addEventListener("click", closeConfig);
+
+    /* ============ TEMAS DE COLOR NEÓN ============ */
+    const temas = [
+      { nombre: "Púrpura", purple: "#8f3fff", cyan: "#00ffff", green: "#00ff88", bg1: "#1a0033", bg2: "#0a001f", bg3: "#000000" },
+      { nombre: "Rosa",    purple: "#ff2fd0", cyan: "#ff6ec7", green: "#ffea00", bg1: "#33001a", bg2: "#1f000f", bg3: "#000000" },
+      { nombre: "Ártico",  purple: "#00e5ff", cyan: "#7df9ff", green: "#00fff2", bg1: "#001a33", bg2: "#000f1f", bg3: "#000000" },
+      { nombre: "Matrix",  purple: "#00ff41", cyan: "#39ff14", green: "#adff2f", bg1: "#001a05", bg2: "#000f03", bg3: "#000000" },
+      { nombre: "Fuego",   purple: "#ff5e00", cyan: "#ffb700", green: "#ff2e2e", bg1: "#331100", bg2: "#1f0a00", bg3: "#000000" },
+      { nombre: "Ultra",   purple: "#b026ff", cyan: "#26f7ff", green: "#ff26d4", bg1: "#150033", bg2: "#0a001f", bg3: "#000000" }
+    ];
+
+    const root = document.documentElement;
+    const swatchesEl = document.getElementById("swatches");
+
+    function aplicarTema(tema, swatchEl) {
+      root.style.setProperty("--neon-purple", tema.purple);
+      root.style.setProperty("--neon-cyan", tema.cyan);
+      root.style.setProperty("--neon-green", tema.green);
+      root.style.setProperty("--bg1", tema.bg1);
+      root.style.setProperty("--bg2", tema.bg2);
+      root.style.setProperty("--bg3", tema.bg3);
+      swatchesEl.querySelectorAll(".swatch").forEach(s => s.classList.remove("active"));
+      if (swatchEl) swatchEl.classList.add("active");
+    }
+
+    temas.forEach((tema, i) => {
+      const sw = document.createElement("div");
+      sw.className = "swatch" + (i === 0 ? " active" : "");
+      sw.style.background = `linear-gradient(135deg, ${tema.purple}, ${tema.cyan}, ${tema.green})`;
+      sw.innerHTML = `<span>${tema.nombre}</span>`;
+      sw.addEventListener("click", () => aplicarTema(tema, sw));
+      swatchesEl.appendChild(sw);
+    });
+
+    /* ============ FOTO DE FONDO PERSONALIZADA ============ */
+    const bgImageLayer = document.getElementById("bg-image-layer");
+    const bgFileInput = document.getElementById("bgFileInput");
+    const removeBgBtn = document.getElementById("removeBg");
+
+    bgFileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        bgImageLayer.style.backgroundImage =
+          `linear-gradient(rgba(0,0,0,0.55), rgba(0,0,0,0.55)), url(${ev.target.result})`;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    removeBgBtn.addEventListener("click", () => {
+      bgImageLayer.style.backgroundImage = "";
+      bgFileInput.value = "";
+    });
+  </script>
+</body>
+</html>
